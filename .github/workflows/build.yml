@@ -1,0 +1,94 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            configure: -G Xcode "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          - name: Windows
+            os: windows-latest
+            configure: -A x64
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Configure
+        run: cmake -B build ${{ matrix.configure }} -DVOXWAVE_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: |
+          tests=$(find build/VoxWaveHazeTests_artefacts -type f \( -name VoxWaveHazeTests -o -name VoxWaveHazeTests.exe \) | head -n 1)
+          "$tests"
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir staging
+          cp -R "build/VoxWaveHaze_artefacts/Release/VST3/VoxWave Haze.vst3" staging/
+          cp -R "build/VoxWaveHaze_artefacts/Release/AU/VoxWave Haze.component" staging/
+          # Ad-hoc signature only: Apple Silicon refuses to load unsigned code
+          codesign --force --sign - "staging/VoxWave Haze.vst3" "staging/VoxWave Haze.component"
+          lipo "staging/VoxWave Haze.component/Contents/MacOS/VoxWave Haze" -verify_arch arm64 x86_64
+          ditto -c -k staging VoxWave-Haze-macOS.zip
+
+      - name: Validate Audio Unit
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "staging/VoxWave Haze.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aufx Vhaz Vxwv
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path "build/VoxWaveHaze_artefacts/Release/VST3/VoxWave Haze.vst3" -DestinationPath VoxWave-Haze-Windows.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VoxWave-Haze-${{ matrix.name }}
+          path: VoxWave-Haze-${{ matrix.name }}.zip
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" VoxWave-Haze-macOS.zip VoxWave-Haze-Windows.zip --verify-tag --generate-notes --title "VoxWave Haze $GITHUB_REF_NAME"
