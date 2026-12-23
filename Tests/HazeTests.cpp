@@ -542,21 +542,27 @@ namespace
 
     void measureCpu()
     {
-        const auto input = beat (sr, 20.0);
+        constexpr double seconds = 8.0;
+        const auto input = beat (sr, seconds);
         double worst = 0.0, total = 0.0;
         const char* worstName = "";
 
         for (const auto& preset : FactoryPresets::all)
         {
-            const auto engine = std::make_unique<HazeEngine>();
-            engine->prepare (sr);
-            auto s = input;
-            const auto p = preset.toParameters();
-            const juce::ScopedNoDenormals noDenormals;
-            const auto start = juce::Time::getHighResolutionTicks();
-            for (int i = 0; i + 512 <= s.size(); i += 512)
-                engine->process (s.left.data() + i, s.right.data() + i, 512, p, {});
-            const auto load = 100.0 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start) / 20.0;
+            // The best of three runs, so that other programs disturb the result as little as possible
+            auto load = 1.0e9;
+            for (int run = 0; run < 3; ++run)
+            {
+                const auto engine = std::make_unique<HazeEngine>();
+                engine->prepare (sr);
+                auto s = input;
+                const auto p = preset.toParameters();
+                const auto start = juce::Time::getHighResolutionTicks();
+                for (int i = 0; i + 512 <= s.size(); i += 512)
+                    engine->process (s.left.data() + i, s.right.data() + i, 512, p, {});
+                load = std::min (load, 100.0 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start) / seconds);
+            }
+
             total += load;
             if (load > worst)
             {

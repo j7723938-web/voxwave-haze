@@ -101,7 +101,7 @@ float EchoGrains::rate (std::int64_t start, int length) const noexcept
 
 void EchoGrains::spawn (int offset, const HazeParameters& p, double bpm) noexcept
 {
-    auto* grain = std::find_if (grains.begin(), grains.end(), [] (const Grain& g) { return ! g.active; });
+    const auto grain = std::find_if (grains.begin(), grains.end(), [] (const Grain& g) { return ! g.active; });
 
     // Always draw the same amount of random numbers, whether or not a grain is free
     const auto scatter = p.echoScatter;
