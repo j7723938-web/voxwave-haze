@@ -11,6 +11,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <limits>
 
 using namespace testsignals;
@@ -549,7 +550,7 @@ namespace
 
         for (const auto& preset : FactoryPresets::all)
         {
-            // The best of three runs, so that other programs disturb the result as little as possible
+            // Processor time instead of wall-clock time, and the best of three runs: other programs should not count
             auto load = 1.0e9;
             for (int run = 0; run < 3; ++run)
             {
@@ -557,10 +558,10 @@ namespace
                 engine->prepare (sr);
                 auto s = input;
                 const auto p = preset.toParameters();
-                const auto start = juce::Time::getHighResolutionTicks();
+                const auto start = std::clock();
                 for (int i = 0; i + 512 <= s.size(); i += 512)
                     engine->process (s.left.data() + i, s.right.data() + i, 512, p, {});
-                load = std::min (load, 100.0 * juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start) / seconds);
+                load = std::min (load, 100.0 * (double) (std::clock() - start) / (double) CLOCKS_PER_SEC / seconds);
             }
 
             total += load;

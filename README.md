@@ -115,7 +115,7 @@ cmake --build build --config Release --parallel
 
 The plugins end up in `build/VoxWaveHaze_artefacts/Release`. With `-DVOXWAVE_BUILD_TESTS=ON` you also get
 
-- `VoxWaveHazeTests`, the automated tests (`--cpu` measures the load: under 5 % of one core on a 2019 MacBook Air),
+- `VoxWaveHazeTests`, the automated tests (`--cpu` measures the load: about 3 % of one core on a 2019 MacBook Air at 48 kHz),
 - `VoxWaveHazeRender <input.wav | beat> <preset | all> <directory>`, which writes the full mix, the texture alone and a
   picture with level curves and spectrograms.
 
