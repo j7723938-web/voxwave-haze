@@ -48,7 +48,7 @@ namespace
     /** Top: levels over time (beat grey, texture pink). Below: spectrograms, 100 Hz to 20 kHz, 90 dB range. */
     void drawPicture (const juce::File& file, const juce::String& title, const Stereo& beat, const Stereo& texture, double sampleRate)
     {
-        constexpr int width = 1200, levelHeight = 200, spectrumHeight = 230, order = 11, size = 1 << order;
+        static constexpr int width = 1200, levelHeight = 200, spectrumHeight = 230, order = 11, size = 1 << order;
         juce::Image image (juce::Image::RGB, width, levelHeight + 2 * spectrumHeight, true);
         juce::Graphics g (image);
         g.fillAll (juce::Colour (0xff14111a));
